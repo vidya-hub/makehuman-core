@@ -289,12 +289,16 @@ def writeBindPose(fp, meshes, skel, config):
 
     for bone in skel.getBones():
         key = "Model::%s" % bone.name
-        bindmat,_ = bone.getBindMatrix(config.offset)
+        # A bind-pose node holds the bone's *global* rest matrix. getBindMatrix
+        # returns (inverse, rest^T); rest^T raveled in C order is rest in FBX's
+        # column-major layout. Writing the inverse misplaced unskinned bones
+        # (e.g. "root" became a 1 m+ spike in front of the feet in Blender).
+        _,bindglobal = bone.getBindMatrix(config.offset)
         if config.binary:
             id,_ = getId(key)
-            fbx_binary.fbx_data_pose_node_element(pelem, bytes(key, 'utf-8'), id, bindmat)
+            fbx_binary.fbx_data_pose_node_element(pelem, bytes(key, 'utf-8'), id, bindglobal)
         else:
-            poseNode(fp, key, bindmat)
+            poseNode(fp, key, bindglobal)
 
     stopLinking()
 

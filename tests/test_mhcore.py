@@ -129,7 +129,9 @@ def test_fbx_export_keeps_bone_lengths():
     h = mhcore.new_human()
     h.set_skeleton(mhcore.data_path("rigs/default.mhskel"))
     cfg = _fbx_config(h.human)
-    assert abs(cfg.scale - 10.0) < 1e-9
+    # Decimetre coords + UnitScaleFactor 10 -> ~1.7 m in Blender; a 10x here
+    # made a 17 m human.
+    assert abs(cfg.scale - 1.0) < 1e-9
     skel = h.human.getSkeleton()
     if cfg.scale != 1:
         skel = skel.scaled(cfg.scale)
