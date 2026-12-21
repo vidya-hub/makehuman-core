@@ -95,7 +95,10 @@ def writeGeometryProp(fp, mesh, config):
     nVerts = len(mesh.coord)
     nFaces = len(mesh.fvert)
 
-    coord = mesh.coord + config.offset
+    import numpy as np
+    rot = getOrientationRotation(config)
+    coord = np.dot(mesh.coord + config.offset, rot.T)
+    vnorm = np.dot(mesh.vnorm, rot.T)
 
     properties = [
         (b"MHName", "p_string", "%sMesh" % mesh.name, False, True)
@@ -104,7 +107,7 @@ def writeGeometryProp(fp, mesh, config):
     if config.binary:
         from . import fbx_binary
         elem = fbx_binary.get_child_element(fp, b'Objects')
-        fbx_binary.fbx_data_mesh_element(elem, key, id, properties, coord, mesh.fvert, mesh.vnorm, mesh.texco, mesh.fuvs, mesh.vertsPerFaceForExport)
+        fbx_binary.fbx_data_mesh_element(elem, key, id, properties, coord, mesh.fvert, vnorm, mesh.texco, mesh.fuvs, mesh.vertsPerFaceForExport)
         return
 
     vertString = ",".join( ["%.4f,%.4f,%.4f" % tuple(co) for co in coord] )
@@ -128,7 +131,9 @@ def writeGeometryProp(fp, mesh, config):
 
     # Must use normals for shapekeys
     nNormals = len(mesh.vnorm)
-    normalString = ",".join( ["%.4f,%.4f,%.4f" % tuple(no) for no in mesh.vnorm] )
+    import numpy as np
+    vnorm = np.dot(mesh.vnorm, getOrientationRotation(config).T)
+    normalString = ",".join( ["%.4f,%.4f,%.4f" % tuple(no) for no in vnorm] )
     if mesh.vertsPerFaceForExport == 4:
         normalIndexString = ",".join( ['%d,%d,%d,%d' % (fv[0],fv[1],fv[2],fv[3]) for fv in mesh.fvert] )
     else:

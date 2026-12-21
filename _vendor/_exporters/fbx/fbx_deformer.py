@@ -221,7 +221,7 @@ def writeDeformer(fp, name, config):
 def writeSubDeformer(fp, name, bone, weights, config):
     id,key = getId("SubDeformer::%s_%s" % (bone.name, name))
 
-    bindmat,bindinv = bone.getBindMatrix(config.offset)
+    bindmat,bindinv = getBoneBindMatrices(bone, config)
 
     if config.binary:
         from . import fbx_binary
@@ -255,7 +255,10 @@ def writeBindPose(fp, meshes, skel, config):
     nMeshes = len(meshes)
 
     # Skeleton bind matrix
-    skelbindmat = tm.rotation_matrix(math.pi/2, (1,0,0))
+    # Mesh and armature nodes sit at the origin with no rotation: vertices and
+    # bones are already written in the oriented space (see fbx_utils).
+    import numpy as np
+    skelbindmat = np.identity(4)
 
     count = 1 + nMeshes + nBones
 
@@ -289,12 +292,16 @@ def writeBindPose(fp, meshes, skel, config):
 
     for bone in skel.getBones():
         key = "Model::%s" % bone.name
-        bindmat,_ = bone.getBindMatrix(config.offset)
+        # A bind-pose node holds the bone's *global* rest matrix: rest^T, which
+        # raveled in C order is rest in FBX's column-major layout. Writing the
+        # inverse misplaced unskinned bones (e.g. "root" became a 1 m+ spike in
+        # front of the feet in Blender).
+        _,bindglobal = getBoneBindMatrices(bone, config)
         if config.binary:
             id,_ = getId(key)
-            fbx_binary.fbx_data_pose_node_element(pelem, bytes(key, 'utf-8'), id, bindmat)
+            fbx_binary.fbx_data_pose_node_element(pelem, bytes(key, 'utf-8'), id, bindglobal)
         else:
-            poseNode(fp, key, bindmat)
+            poseNode(fp, key, bindglobal)
 
     stopLinking()
 

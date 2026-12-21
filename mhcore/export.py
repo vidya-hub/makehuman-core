@@ -69,9 +69,9 @@ def _fbx_config(human, scale=1.0, unit="dm", feet_on_ground=True, use_normals=Tr
     import export as export_mod
 
     class FbxConfig(_OrientationMixin, export_mod.ExportConfig):
-        # UpAxis=Z so Blender does not put +90X on the armature. Bones are
-        # rotated to match. Mesh verts stay Y-up; Blender's skin parent_inverse
-        # RotX then stands the character up.
+        # UpAxis=Z so Blender does not put +90X on the armature. The FBX writer
+        # rotates mesh verts, bones and bind matrices into this Z-up space
+        # together, so the import needs no hidden parent-inverse rotation.
         yUpFaceZ = False
         zUpFaceNegY = True
 
@@ -79,11 +79,10 @@ def _fbx_config(human, scale=1.0, unit="dm", feet_on_ground=True, use_normals=Tr
     cfg.useRelPaths = False
     cfg.useMaterials = True
     cfg.binary = True
-    cfg = _configure(cfg, human, scale, unit, feet_on_ground, use_normals)
-    # Same as the official MH FBX plugin: dm → cm so Blender's cm importer
-    # yields a ~1.7 m human. UnitScaleFactor stays 10 (vendor default).
-    cfg.scale *= 10
-    return cfg
+    # Keep MakeHuman's decimetre coordinates: the writer declares
+    # UnitScaleFactor 10 (1 unit = 10 cm), so Blender imports a ~1.7 m human.
+    # Also multiplying the coordinates by 10 here gave a 17 m human.
+    return _configure(cfg, human, scale, unit, feet_on_ground, use_normals)
 
 
 def _dae_config(human, scale=1.0, unit="dm", feet_on_ground=True, use_normals=True):
@@ -107,7 +106,7 @@ def export_obj(human, filepath, **kw):
 
 
 def export_fbx(human, filepath, **kw):
-    """FBX for Blender: Z-up file, Y-up verts, cm scale."""
+    """FBX for Blender: Z-up mesh, bones and bind pose; real-world scale."""
     from _exporters.fbx import mh2fbx
 
     cfg = _fbx_config(human, **kw)

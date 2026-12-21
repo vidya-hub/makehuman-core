@@ -129,7 +129,9 @@ def test_fbx_export_keeps_bone_lengths():
     h = mhcore.new_human()
     h.set_skeleton(mhcore.data_path("rigs/default.mhskel"))
     cfg = _fbx_config(h.human)
-    assert abs(cfg.scale - 10.0) < 1e-9
+    # Decimetre coords + UnitScaleFactor 10 -> ~1.7 m in Blender; a 10x here
+    # made a 17 m human.
+    assert abs(cfg.scale - 1.0) < 1e-9
     skel = h.human.getSkeleton()
     if cfg.scale != 1:
         skel = skel.scaled(cfg.scale)
@@ -139,6 +141,37 @@ def test_fbx_export_keeps_bone_lengths():
         for b in skel.getBones() if b.parent
     ]
     assert max(lengths) < 40.0, "bone local translation exploded: %s" % max(lengths)
+
+
+def test_fbx_mesh_bones_and_bind_pose_share_one_space():
+    """Mesh verts, bone hierarchy and bind matrices must agree (Z-up).
+
+    If they don't, Blender only lines mesh and rig up through a hidden mesh
+    parent-inverse rotation, and imports that lose it show the mesh lying
+    down next to a standing rig.
+    """
+    import numpy as np
+    from mhcore.export import _fbx_config
+    from _exporters.fbx.fbx_utils import getBoneBindMatrices, getOrientationRotation
+    h = mhcore.new_human()
+    h.set_skeleton(mhcore.data_path("rigs/default.mhskel"))
+    cfg = _fbx_config(h.human)
+
+    rot = getOrientationRotation(cfg)
+    coord = np.dot(h.human.meshData.coord + cfg.offset, rot.T)
+    extent = coord.max(axis=0) - coord.min(axis=0)
+    assert extent[2] == extent.max(), "mesh must be written Z-up: %s" % extent
+
+    # Bind matrix (global rest, column-major) == product of the Lcl chain.
+    for bone in h.human.getSkeleton().getBones():
+        chain, b = np.identity(4), bone
+        while b is not None:
+            chain = np.dot(
+                b.getRelativeMatrix(cfg.meshOrientation, cfg.localBoneAxis, cfg.offset),
+                chain)
+            b = b.parent
+        _, bindinv = getBoneBindMatrices(bone, cfg)
+        assert np.allclose(bindinv.T, chain, atol=1e-4), bone.name
 
 
 def test_helper_bones_are_short_for_export():
