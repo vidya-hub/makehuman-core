@@ -171,3 +171,35 @@ def opLink(fp, child, parent, channel, config):
 '    ;%s, %s\n' % (child, parent) +
 '    C: "OP",%d,%d, "%s"\n' % (cid, pid, channel) +
 '\n')
+
+
+#--------------------------------------------------------------------
+#   Orientation helpers
+#
+#   Mesh vertices, bone Lcl transforms (getRelativeMatrix) and skin/bind-pose
+#   matrices must all be written in the same oriented space. Previously the
+#   bones were oriented but the mesh and bind matrices stayed in MakeHuman's
+#   Y-up space, and a hardcoded +90deg X bind pose made Blender compensate
+#   with a mesh parent-inverse matrix. Any import path that did not rebuild
+#   that matrix (or a later "clear parent inverse") left the mesh lying down.
+#--------------------------------------------------------------------
+
+def getOrientationRotation(config):
+    """3x3 rotation from MakeHuman's Y-up space to config.meshOrientation."""
+    import numpy as np
+    import skeleton
+    return skeleton.transformBoneMatrix(
+        np.identity(4), config.meshOrientation, 'y')[:3, :3]
+
+
+def getBoneBindMatrices(bone, config):
+    """(bindmat, bindinv) in the oriented space, as Bone.getBindMatrix gives.
+
+    bindinv is rest^T, i.e. the oriented global rest matrix in FBX's
+    column-major layout once raveled in C order; bindmat is its inverse.
+    """
+    import numpy as np
+    rest = bone.getRestMatrix(config.meshOrientation, config.localBoneAxis,
+                              config.offset)
+    bindinv = np.transpose(rest)
+    return np.linalg.inv(bindinv), bindinv

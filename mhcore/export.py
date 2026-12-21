@@ -69,9 +69,9 @@ def _fbx_config(human, scale=1.0, unit="dm", feet_on_ground=True, use_normals=Tr
     import export as export_mod
 
     class FbxConfig(_OrientationMixin, export_mod.ExportConfig):
-        # UpAxis=Z so Blender does not put +90X on the armature. Bones are
-        # rotated to match. Mesh verts stay Y-up; Blender's skin parent_inverse
-        # RotX then stands the character up.
+        # UpAxis=Z so Blender does not put +90X on the armature. The FBX writer
+        # rotates mesh verts, bones and bind matrices into this Z-up space
+        # together, so the import needs no hidden parent-inverse rotation.
         yUpFaceZ = False
         zUpFaceNegY = True
 
@@ -106,7 +106,7 @@ def export_obj(human, filepath, **kw):
 
 
 def export_fbx(human, filepath, **kw):
-    """FBX for Blender: Z-up file, Y-up verts, cm scale."""
+    """FBX for Blender: Z-up mesh, bones and bind pose; real-world scale."""
     from _exporters.fbx import mh2fbx
 
     cfg = _fbx_config(human, **kw)
