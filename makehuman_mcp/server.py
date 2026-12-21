@@ -346,7 +346,22 @@ def export_character(path: str, format: str = "fbx", rig: str = "deform",
                                      feet_on_ground=feet_on_ground))
 
 
+def _preload_native_modules() -> None:
+    """Import compiled dependencies before the stdio loop starts.
+
+    On Windows the MCP stdio transport keeps a worker thread blocked in a read
+    on stdin. Loading numpy's extension DLLs while that read is pending
+    deadlocks, so the first tool call (which lazily imports mhcore -> numpy)
+    hung forever. Importing numpy here, before mcp.run(), avoids it.
+    """
+    try:
+        import numpy  # noqa: F401
+    except ImportError:
+        pass  # socket backend does not need numpy
+
+
 def main() -> None:
+    _preload_native_modules()
     mcp.run()
 
 
